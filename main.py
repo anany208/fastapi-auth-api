@@ -63,4 +63,15 @@ def protected_profile(request: Request):
     if not auth_header.startswith("Bearer ") or not auth_header.removeprefix("Bearer ").strip():
         return JSONResponse(status_code=401, content={"error": "Access token required"})
     token = auth_header.removeprefix("Bearer ").strip()
-    return {"message": "Token received", "token_preview": token[:10]}
+    try:
+        user_res = supabase.auth.get_user(token)
+        if not user_res or not user_res.user:
+            return JSONResponse(status_code=401, content={"error": "Invalid or expired token"})
+        u = user_res.user
+        return {
+            "id": u.id,
+            "email": u.email,
+            "created_at": str(u.created_at),
+        }
+    except Exception:
+        return JSONResponse(status_code=401, content={"error": "Invalid or expired token"})
