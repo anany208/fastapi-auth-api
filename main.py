@@ -1,7 +1,8 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Depends, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from supabase_client import supabase
+from auth_guard import get_current_user
 
 app = FastAPI(title="Auth API", version="1.0")
 
@@ -52,26 +53,26 @@ def login(payload: AuthCredentials):
         return JSONResponse(status_code=401, content={"error": "Invalid login credentials"})
 
 
+@app.post("/auth/logout")
+def logout(user=Depends(get_current_user)):
+    supabase.auth.sign_out()
+    return Response(status_code=204)
+
+
 @app.get("/public/info")
 def public_info():
     return {"message": "Welcome stranger! This info is public."}
 
 
 @app.get("/protected/profile")
-def protected_profile(request: Request):
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer ") or not auth_header.removeprefix("Bearer ").strip():
-        return JSONResponse(status_code=401, content={"error": "Access token required"})
-    token = auth_header.removeprefix("Bearer ").strip()
-    try:
-        user_res = supabase.auth.get_user(token)
-        if not user_res or not user_res.user:
-            return JSONResponse(status_code=401, content={"error": "Invalid or expired token"})
-        u = user_res.user
-        return {
-            "id": u.id,
-            "email": u.email,
-            "created_at": str(u.created_at),
-        }
-    except Exception:
-        return JSONResponse(status_code=401, content={"error": "Invalid or expired token"})
+def protected_profile(user=Depends(get_current_user)):
+    return {
+        "id": user.id,
+        "email": user.email,
+        "created_at": str(user.created_at),
+    }
+
+
+@app.get("/protected/dashboard")
+def protected_dashboard(user=Depends(get_current_user)):
+    return {"message": f"Welcome to your dashboard, {user.email}!"}
